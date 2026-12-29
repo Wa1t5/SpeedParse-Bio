@@ -18,3 +18,6 @@ mkdir build
 clang++ ./src/main.cpp -O3 -march=native -std=c++23 -o ./build/sp.exe
 ./build/sp.exe <file-path>
 ```
+
+## Credits
+[csv-parser](https://github.com/vincentlaucsb/csv-parser) | Used for writing csv files
