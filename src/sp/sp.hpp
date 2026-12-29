@@ -16,7 +16,7 @@ bool getline_sv(std::string_view &source, std::string_view &destiny, char delim 
 }
 
 std::optional<std::string_view> getmatch_sv(std::string_view sv, std::string_view match, char delim = '\n') {
-    auto start = sv.find(match);
+    auto start = sv.find(match) + match.size();
     if (start == std::string_view::npos) return std::nullopt;
     auto end = sv.find(delim, start);
     auto start_to_end = (end == std::string_view::npos) ? std::string_view::npos : end - start;
@@ -93,7 +93,7 @@ namespace SP {
         }
 
         std::string_view getAttribute(Feature feature, std::string_view attribute) {
-           return getmatch_sv(feature.Attributes, attribute, ';').value_or(""); 
+            return getmatch_sv(feature.Attributes, attribute, ';').value_or("");
         }
 
         int exportCSV() {
