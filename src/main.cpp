@@ -1,5 +1,11 @@
-#include "sp/sp.hpp"
+/*
+    This is an example showing what can be done using SpeedParse
+    Running this without modification will do the following
+    1 - Generate a CSV export compatible with neo4j-admin database import
+    2 - Show some general estimatives about your gff file
+*/ 
 
+#include "sp/sp.hpp"
 #include <chrono>
 #include <iostream>
 #include <vector>
@@ -15,10 +21,10 @@ int main(int argc, char* argv[]) {
 
     auto start_time = std::chrono::steady_clock::now();
     auto gff = SP::GFFData(args[1]);
-    const auto gffFeatures = gff.features();
-    const auto gffFeaturesByType = gff.getFeaturesOfType(std::vector<std::string>{
+    const auto& gffFeatures = gff.features();
+    const auto& gffFeaturesByType = gff.getFeaturesOfType(std::vector<std::string>{
         "gene", 
-        "pseudogene"
+        "pseudogene",
         "V_gene_segment",
         "D_gene_segment",
         "J_gene_segment",
@@ -30,17 +36,22 @@ int main(int argc, char* argv[]) {
     int transcribed_rnas = 0;
     int functional_genes = 0;
 
+    SP::exportCSV(gff);
+
     for (auto i = 0; i < gffFeaturesByType.size(); i++) {
         if (gffFeaturesByType[i].SeqID.starts_with("NC_")) {
-
                 total_genes++;
-                auto btype = gff.getAttribute(gffFeaturesByType[i], "gene_biotype");
+                auto btype = getAttribute(gffFeaturesByType[i], "gene_biotype=");
                 if (btype.contains("protein_coding")) protein_coding_genes++;
                 if (btype.contains("pseudo")) continue;
                 functional_genes++;
-        
-            if (gffFeaturesByType[i].Type == "transcript" || gffFeaturesByType[i].Type.contains("RNA")) transcribed_rnas++;
         }
+    }
+
+    for (const auto& f : gffFeatures) {
+            if (f.SeqID.starts_with("NC_")) { 
+                if (f.Type == "transcript" || f.Type.contains("RNA")) transcribed_rnas++;
+            }
     }
 
     auto end_time = std::chrono::steady_clock::now();
