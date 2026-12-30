@@ -5,31 +5,8 @@
 #include <filesystem>
 #include <span>
 
+#include "../utils/utils.hpp"
 #include "../../deps/csv.hpp"
-
-bool getline_sv(std::string_view &source, std::string_view &destiny, char delim = '\n') {
-    if (source.empty()) return false;
-    std::size_t pos = source.find(delim);
-    destiny = source.substr(0, pos);
-    source.remove_prefix((pos == source.npos) ? source.size() : pos + 1);
-    return true;
-}
-
-std::optional<std::string_view> getmatch_sv(std::string_view sv, std::string_view match, char delim = '\n') {
-    auto start = sv.find(match);
-    if (start == std::string_view::npos) return std::nullopt;
-    start += match.size();
-    auto end = sv.find(delim, start);
-    auto start_to_end = (end == std::string_view::npos) ? std::string_view::npos : end - start;
-    
-    return sv.substr(start, start_to_end);
-}
-
-std::string replace_string(std::string_view str, const char& oldv, const char& newv) { 
-    std::string final(str);
-    std::replace(final.begin(), final.end(), oldv, newv);
-    return final;
-}
 
 namespace SP {
     class Feature {
@@ -60,7 +37,7 @@ namespace SP {
             std::string_view sv = mData;
             std::string_view line;
             
-            while (getline_sv(sv, line)) {
+            while (utils::getline_sv(sv, line)) {
                 std::string_view cols[9];
                 
                 Feature tmp;
@@ -68,7 +45,7 @@ namespace SP {
                 if (line[0] == '#') continue;
                 
                 for (int i = 0; i < 9; i++) {
-                    getline_sv(line, cols[i], '\t');
+                    utils::getline_sv(line, cols[i], '\t');
                 }
                 
                 tmp.SeqID = cols[0];
@@ -100,7 +77,7 @@ namespace SP {
         }
     };
     std::string_view getAttribute(const Feature& feature, std::string_view attribute) {
-        return getmatch_sv(feature.Attributes, attribute, ';').value_or("");
+        return utils::getmatch_sv(feature.Attributes, attribute, ';').value_or("");
     }
 
     void exportCSV(const GFFData& gff_data) {
@@ -137,11 +114,11 @@ namespace SP {
 
             nodes_writer << std::make_tuple(ID, feature.Type, feature.SeqID, feature.Source, feature.Start, 
                                             feature.End, feature.Score, feature.Strand, feature.Phase, getAttribute(feature, "Name="),
-                                            replace_string(getAttribute(feature, "Alias="), ',', ';'), getAttribute(feature, "Target="), 
-                                            getAttribute(feature, "Note="),replace_string(getAttribute(feature, "Dbxref="), ',', ';'), 
-                                            replace_string(getAttribute(feature, "Ontology_term="), ',', ';'), getAttribute(feature, "gene="),getAttribute(feature, "transcript_id="),
+                                            utils::replace_string(getAttribute(feature, "Alias="), ",", ";"), getAttribute(feature, "Target="), 
+                                            getAttribute(feature, "Note="), utils::replace_string(getAttribute(feature, "Dbxref="), ",", ";"), 
+                                            utils::replace_string(getAttribute(feature, "Ontology_term="), ",", ";"), getAttribute(feature, "gene="),getAttribute(feature, "transcript_id="),
                                             getAttribute(feature, "protein_id="), getAttribute(feature, "locus_tag="), 
-                                            replace_string(getAttribute(feature, "gene_synonym="), ',', ';'), replace_string(getAttribute(feature, "product="), '%2C', ','),
+                                            utils::replace_string(getAttribute(feature, "gene_synonym="), ",", ";"), utils::replace_string(getAttribute(feature, "product="), "%2C", ","),
                                             getAttribute(feature, "description="), getAttribute(feature, "genome="), getAttribute(feature, "chromosome="), 
                                             getAttribute(feature, "plasmid-name="), getAttribute(feature, "mol_type="),
                                             getAttribute(feature, "function="), getAttribute(feature, "experiment="), getAttribute(feature, "inference="));  
