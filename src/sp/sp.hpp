@@ -2,7 +2,6 @@
 #include <string>
 #include <vector>
 #include <string_view>
-#include <charconv>
 #include <filesystem>
 #include <span>
 
@@ -38,11 +37,11 @@ namespace SP {
         std::string_view SeqID;
         std::string_view Source;
         std::string_view Type;
-        int64_t Start = 0;
-        int64_t End = 0;
-        float Score = 0.0f;
-        char Strand = '.';
-        int Phase = -1;
+        std::string_view Start;
+        std::string_view End;
+        std::string_view Score;
+        std::string_view Strand;
+        std::string_view Phase;
         std::string_view Attributes;
     };
 
@@ -75,11 +74,11 @@ namespace SP {
                 tmp.SeqID = cols[0];
                 tmp.Source = cols[1];
                 tmp.Type = cols[2];
-                std::from_chars(cols[3].data(), cols[3].data() + cols[3].size(), tmp.Start);
-                std::from_chars(cols[4].data(), cols[4].data() + cols[4].size(), tmp.End);
-                std::from_chars(cols[5].data(), cols[5].data() + cols[5].size(), tmp.Score);
-                tmp.Strand = cols[6][0];
-                std::from_chars(cols[7].data(), cols[7].data() + cols[7].size(), tmp.Phase);
+                tmp.Start = cols[3];
+                tmp.End = cols[4];
+                if (cols[5] != ".") tmp.Score = cols[5];
+                tmp.Strand = cols[6];
+                if (cols[7] != ".") tmp.Phase = cols[7];
                 tmp.Attributes = cols[8];
 
                 mFeatures.push_back(tmp);
@@ -137,12 +136,12 @@ namespace SP {
             std::string link_type = (attribParent == "") ? "HAS_FEATURE" : "CONTAINS";
 
             nodes_writer << std::make_tuple(ID, feature.Type, feature.SeqID, feature.Source, feature.Start, 
-                                            feature.End, feature.Score, std::string_view(&feature.Strand, 1), feature.Phase, getAttribute(feature, "Name="),
+                                            feature.End, feature.Score, feature.Strand, feature.Phase, getAttribute(feature, "Name="),
                                             replace_string(getAttribute(feature, "Alias="), ',', ';'), getAttribute(feature, "Target="), 
                                             getAttribute(feature, "Note="),replace_string(getAttribute(feature, "Dbxref="), ',', ';'), 
                                             replace_string(getAttribute(feature, "Ontology_term="), ',', ';'), getAttribute(feature, "gene="),getAttribute(feature, "transcript_id="),
                                             getAttribute(feature, "protein_id="), getAttribute(feature, "locus_tag="), 
-                                            replace_string(getAttribute(feature, "gene_synonym="), ',', ';'), getAttribute(feature, "product="),
+                                            replace_string(getAttribute(feature, "gene_synonym="), ',', ';'), replace_string(getAttribute(feature, "product="), '%2C', ','),
                                             getAttribute(feature, "description="), getAttribute(feature, "genome="), getAttribute(feature, "chromosome="), 
                                             getAttribute(feature, "plasmid-name="), getAttribute(feature, "mol_type="),
                                             getAttribute(feature, "function="), getAttribute(feature, "experiment="), getAttribute(feature, "inference="));  
