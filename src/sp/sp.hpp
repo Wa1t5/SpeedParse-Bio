@@ -4,7 +4,6 @@
 #include <string_view>
 #include <charconv>
 #include <filesystem>
-#include <optional>
 #include <span>
 
 #include "../../deps/csv.hpp"
@@ -25,6 +24,12 @@ std::optional<std::string_view> getmatch_sv(std::string_view sv, std::string_vie
     auto start_to_end = (end == std::string_view::npos) ? std::string_view::npos : end - start;
     
     return sv.substr(start, start_to_end);
+}
+
+std::string replace_string(std::string_view str, const char& oldv, const char& newv) { 
+    std::string final(str);
+    std::replace(final.begin(), final.end(), oldv, newv);
+    return final;
 }
 
 namespace SP {
@@ -103,34 +108,48 @@ namespace SP {
         std::ofstream nodes("import-nodes.csv");
         std::ofstream relationships("import-relationships.csv");
         
-        std::println(nodes, "id:ID(Node),typeName,seqID,source,start:int,end:int,score:float,strand,phase:int,attributes,:LABEL");
+        std::println(nodes, "id:ID(Node),:LABEL,seqID,source,start:long,end:long,score:double,strand,phase:long,name,alias:string[],target,note,dbxref:string[],ontology_term:string[],gene,transcript_id,protein_id,locus_tag,gene_synonym:string[],product,description,genome,chromosome,plasmid_name,mol_type,function,experiment,inference");
         std::println(relationships, ":START_ID(Node),:END_ID(Node),:TYPE");
 
         auto nodes_writer = csv::make_csv_writer(nodes);
         auto relationships_writer = csv::make_csv_writer(relationships);
+        
+        nodes_writer.set_auto_flush(false);
+        relationships_writer.set_auto_flush(false);
+
         std::unordered_set<size_t> seenIDs;
 
         for (const auto& feature : gff_data.features()) {
             std::string ID;
+            std::string_view attribID = getAttribute(feature, "ID=");
+            std::string_view attribParent = getAttribute(feature, "Parent=");
 
             if (feature.Type == "region") ID = feature.SeqID;
-            else ID = std::format("{}:{}", feature.SeqID, getAttribute(feature, "ID="));
+            else ID = std::format("{}:{}", feature.SeqID, attribID);
 
-            auto hash = std::hash<std::string>{}(ID);
-            if (seenIDs.contains(hash) || getAttribute(feature, "ID=") == "")  ID = std::format("{}:{}:{}-{}", feature.SeqID, feature.Attributes, feature.Start, feature.End);
+            auto hash = std::hash<std::string_view>{}(ID);
+            if (seenIDs.contains(hash) || attribID == "")  {
+                ID = std::format("{}:{}:{}-{}", feature.SeqID, std::hash<std::string_view>{}(feature.Attributes), feature.Start, feature.End);
+                hash = std::hash<std::string_view>{}(ID);
+            }
             seenIDs.insert(hash);
+           
+            std::string link_type = (attribParent == "") ? "HAS_FEATURE" : "CONTAINS";
 
-            
-            std::string link_type = (getAttribute(feature, "Parent=") == "") ? "HAS_FEATURE" : "CONTAINS";
-    
-            nodes_writer << std::make_tuple(ID, feature.Type, feature.SeqID, feature.Source, feature.Start, feature.End, feature.Score, feature.Strand, feature.Phase, feature.Attributes, feature.Type);
-            
+            nodes_writer << std::make_tuple(ID, feature.Type, feature.SeqID, feature.Source, feature.Start, 
+                                            feature.End, feature.Score, std::string_view(&feature.Strand, 1), feature.Phase, getAttribute(feature, "Name="),
+                                            replace_string(getAttribute(feature, "Alias="), ',', ';'), getAttribute(feature, "Target="), 
+                                            getAttribute(feature, "Note="),replace_string(getAttribute(feature, "Dbxref="), ',', ';'), 
+                                            replace_string(getAttribute(feature, "Ontology_term="), ',', ';'), getAttribute(feature, "gene="),getAttribute(feature, "transcript_id="),
+                                            getAttribute(feature, "protein_id="), getAttribute(feature, "locus_tag="), 
+                                            replace_string(getAttribute(feature, "gene_synonym="), ',', ';'), getAttribute(feature, "product="),
+                                            getAttribute(feature, "description="), getAttribute(feature, "genome="), getAttribute(feature, "chromosome="), 
+                                            getAttribute(feature, "plasmid-name="), getAttribute(feature, "mol_type="),
+                                            getAttribute(feature, "function="), getAttribute(feature, "experiment="), getAttribute(feature, "inference="));  
             
             if (feature.Type != "region") {
-                std::string_view parent = getAttribute(feature, "Parent=");
-
-                if (!parent.empty()) {
-                    for (auto p : std::views::split(parent, ',')) {
+                if (!attribParent.empty()) {
+                    for (auto p : std::views::split(attribParent, ',')) {
                         relationships_writer << std::make_tuple(std::format("{}:{}", feature.SeqID, std::string_view(p)), ID, link_type);
                     }
                 }
@@ -145,16 +164,16 @@ namespace SP {
 
 
     
-            // id = SeqID:ID (default) SeqID:start-end:attributes (if we dont have ID) SeqID (if type=region)
+            // id = SeqID:ID (default) SeqID:hash of attributes:start-end (if we dont have ID) SeqID (if type=region)
             // finalResult = the final product of the gene, it can be the gene itself, transcript_id
 
             * import-nodes.csv
-            id:ID(Node), typeName, seqID, source, start:int, end:int, score:float, strand, phase:int, attributes,:LABEL
+            id:ID(Node),:LABEL,seqID,source,start:int,end:int,score:float,strand,phase:int,name,alias:string[],target,note,dbxref:string[],ontology_term:string[],gene,transcript_id,protein_id,locus_tag,gene_synonym:string[],product,description,genome,chromosome,plasmid_name,mol_type,function,experiment,inference
     
 
         
             * import-relationships.csv
-            :START_ID(Node), :END_ID(Node), :TYPE
+            :START_ID(Node),:END_ID(Node),:TYPE
         */
     }
 }
