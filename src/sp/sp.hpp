@@ -42,8 +42,9 @@ namespace SP {
                 
                 Feature tmp;
 
-                if (line[0] == '#') continue;
-                
+                if (line.contains("##FASTA")) break;
+                if (line.empty() || line.starts_with("#")) continue;
+
                 for (int i = 0; i < 9; i++) {
                     utils::getline_sv(line, cols[i], '\t');
                 }
